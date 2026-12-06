@@ -4,7 +4,7 @@ import { auth, db, googleAuthProvider, handleFirestoreError, OperationType } fro
 import type { AuthRole, AuthSession, FarmerPreferences, Seller } from '../types';
 
 export const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
-export const BOOTSTRAP_ADMIN_EMAIL = 'tamboliaman2008@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = 'amantamboli0904@gmail.com';
 
 export interface UserProfileDoc {
   uid: string;
@@ -25,12 +25,32 @@ export type ResolveAuthResult =
   | { status: 'denied'; error: string };
 
 export async function signInWithGooglePopup(): Promise<User> {
-  const credential = await signInWithPopup(auth, googleAuthProvider);
-  if (!credential.user.emailVerified) {
-    await signOut(auth);
-    throw new Error('Please use a Google account with a verified email address.');
+  try {
+    const credential = await signInWithPopup(auth, googleAuthProvider);
+    if (!credential.user.emailVerified) {
+      await signOut(auth);
+      throw new Error('Please use a Google account with a verified email address.');
+    }
+    return credential.user;
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      throw new Error(
+        `Domain "${host}" is not yet authorized in Firebase Authentication. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`
+      );
+    }
+    if (code === 'auth/popup-blocked') {
+      throw new Error('Sign-in popup was blocked by the browser. Please allow popups for this site and try again.');
+    }
+    if (code === 'auth/popup-closed-by-user') {
+      throw new Error('Sign-in popup was closed before finishing. Please try again.');
+    }
+    if (code === 'auth/operation-not-allowed') {
+      throw new Error('Google Sign-In is not enabled in Firebase Authentication. Enable Google under Authentication → Sign-in method.');
+    }
+    throw err;
   }
-  return credential.user;
 }
 
 export async function logoutFirebase(): Promise<void> {
@@ -111,20 +131,26 @@ function profileToSession(user: User, profile: UserProfileDoc): AuthSession {
 export async function resolveSessionFromUser(user: User): Promise<AuthSession | null> {
   if (!user.emailVerified) return null;
 
+  const isAdmin = await checkIsGovernmentAdmin(user);
   const profile = await fetchUserProfile(user.uid);
+
+  if (isAdmin) {
+    if (profile && profile.role !== 'government') {
+      return null;
+    }
+    return await ensureGovernmentSession(user);
+  }
+
   if (profile) {
+    if (profile.role === 'government') {
+      return null;
+    }
     if (profile.role === 'manufacturer') {
       if (!profile.sellerId) return null;
       const seller = await fetchSellerById(profile.sellerId);
       if (!seller || seller.status !== 'Approved') return null;
     }
     return profileToSession(user, profile);
-  }
-
-  // Bootstrapped admin or pre-added admin without a /users doc yet
-  const isAdmin = await checkIsGovernmentAdmin(user);
-  if (isAdmin) {
-    return await ensureGovernmentSession(user);
   }
 
   return null;
@@ -216,6 +242,15 @@ export async function resolvePortalLogin(
     }
   }
 
+  if (await checkIsGovernmentAdmin(user)) {
+    await signOut(auth);
+    return {
+      status: 'denied',
+      error:
+        'Access denied: This Google account is reserved exclusively for the Government portal and cannot sign in or register as a Farmer or Manufacturer.',
+    };
+  }
+
   const profile = await fetchUserProfile(user.uid);
   if (!profile) {
     return { status: 'needs_onboarding', user };
@@ -264,6 +299,13 @@ export async function completeFarmerOnboarding(
     district: string;
   }
 ): Promise<AuthSession> {
+  if (await checkIsGovernmentAdmin(user)) {
+    await signOut(auth);
+    throw new Error(
+      'Access denied: This Google account is reserved exclusively for the Government portal and cannot register as a Farmer.'
+    );
+  }
+
   const cleanName = data.name.trim();
   const cleanMobile = data.mobile.replace(/\s+/g, '').trim();
   const cleanVillage = data.village.trim();
@@ -327,6 +369,13 @@ export async function completeManufacturerOnboarding(
     district: string;
   }
 ): Promise<Seller> {
+  if (await checkIsGovernmentAdmin(user)) {
+    await signOut(auth);
+    throw new Error(
+      'Access denied: This Google account is reserved exclusively for the Government portal and cannot register as a Manufacturer.'
+    );
+  }
+
   const businessName = data.businessName.trim();
   const ownerName = data.ownerName.trim();
   const phone = data.phone.trim();

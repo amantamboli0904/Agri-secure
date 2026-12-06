@@ -32,7 +32,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'tamboliaman2008@gmail.com';
+      return isVerifiedUser() && request.auth.token.email == 'amantamboli0904@gmail.com';
     }
 
     function isAdmin() {
@@ -240,7 +240,7 @@ service cloud.firestore {
         && incoming().uid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (incoming().role in ['farmer', 'manufacturer'] || (incoming().role == 'government' && isAdmin()));
+        && ((incoming().role in ['farmer', 'manufacturer'] && !isAdmin()) || (incoming().role == 'government' && isAdmin()));
       allow update: if isValidId(uid)
         && isValidUserProfile(incoming(), uid)
         && incoming().uid == existing().uid
@@ -289,6 +289,7 @@ service cloud.firestore {
       );
       allow create: if isValidId(sellerId)
         && isVerifiedUser()
+        && !isAdmin()
         && isValidSeller(incoming(), sellerId)
         && incoming().ownerUid == request.auth.uid
         && incoming().status == 'Pending'
