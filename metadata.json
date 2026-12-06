@@ -1,0 +1,5 @@
+{
+  "name": "Agri Secure",
+  "description": "Dual-QR agricultural input verification, smart soil and season crop advisory, and plant disease guidance platform for Indian farmers.",
+  "requestFramePermissions": ["camera"]
+}

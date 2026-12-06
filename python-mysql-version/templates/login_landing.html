@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="card" style="text-align:center; padding: 1.8rem 1.2rem;">
+    <h1 style="margin:0 0 0.4rem 0;">{{ t('app_name') }}</h1>
+    <p class="muted" style="margin:0;">
+      Select your portal to sign in. Each role uses a separate MySQL credentials store and isolated dashboard.
+    </p>
+  </div>
+
+  <div class="grid-3">
+    <a class="card role-card farmer" href="{{ url_for('login_farmer') }}">
+      <div>
+        <span class="role-pill farmer">PORTAL 01</span>
+        <h2 style="margin:0.7rem 0 0.4rem 0; color: var(--farmer);">{{ t('farmer_login') }}</h2>
+        <p class="muted">
+          Verify seed &amp; pesticide packets via Dual-QR + Scratch Code, report counterfeit shops, view ICAR crop advice, and browse plant diseases.
+        </p>
+      </div>
+      <div style="margin-top:1rem;">
+        <span class="btn btn-farmer" style="width:100%;">Open Farmer Login</span>
+      </div>
+    </a>
+
+    <a class="card role-card manufacturer" href="{{ url_for('login_manufacturer') }}">
+      <div>
+        <span class="role-pill manufacturer">PORTAL 02</span>
+        <h2 style="margin:0.7rem 0 0.4rem 0; color: var(--manufacturer);">{{ t('manufacturer_login') }}</h2>
+        <p class="muted">
+          Register certified agricultural inputs, generate AES-encrypted Dual-QR &amp; scratch-code print sheets, track redemptions, and issue recalls.
+        </p>
+      </div>
+      <div style="margin-top:1rem;">
+        <span class="btn btn-manufacturer" style="width:100%;">Open Manufacturer Login</span>
+      </div>
+    </a>
+
+    <a class="card role-card government" href="{{ url_for('login_government') }}">
+      <div>
+        <span class="role-pill government">PORTAL 03</span>
+        <h2 style="margin:0.7rem 0 0.4rem 0; color: var(--government);">{{ t('government_login') }}</h2>
+        <p class="muted">
+          Approve or block sellers, monitor state/district counterfeit heatmaps, manage the 4-stage inspection pipeline, and enforce batch recalls.
+        </p>
+      </div>
+      <div style="margin-top:1rem;">
+        <span class="btn btn-government" style="width:100%;">Open Government Login</span>
+      </div>
+    </a>
+  </div>
+{% endblock %}

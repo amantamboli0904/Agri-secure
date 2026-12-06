@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block role_nav %}
+  <nav class="nav-bar no-print">
+    <a href="{{ url_for('farmer_verify') }}" class="{% if active_tab == 'verify' %}active farmer{% endif %}">{{ t('nav_verify') }}</a>
+    <a href="{{ url_for('farmer_report_fake') }}" class="{% if active_tab == 'report' %}active farmer{% endif %}">Report Fake</a>
+    <a href="{{ url_for('farmer_advice') }}" class="{% if active_tab == 'advice' %}active farmer{% endif %}">{{ t('nav_advice') }}</a>
+    <a href="{{ url_for('farmer_diseases') }}" class="{% if active_tab == 'diseases' %}active farmer{% endif %}">{{ t('nav_diseases') }}</a>
+    <a href="{{ url_for('farmer_history') }}" class="{% if active_tab == 'history' %}active farmer{% endif %}">{{ t('nav_history') }}</a>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  {% if active_tab == 'verify' %}
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--farmer);">Two-Step Packet Authentication</h2>
+      <p class="muted">
+        Step 1 verifies the encrypted Outer QR printed on the bag. Step 2 redeems the one-time Inner Scratch Code under the foil.
+      </p>
+
+      <form method="POST" action="{{ url_for('farmer_verify') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+        <input type="hidden" name="step" value="1" />
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="sample-packet-select">Pick a Demo Packet (Simulates Camera QR Scan)</label>
+            <select id="sample-packet-select">
+              <option value="">-- Choose a seeded packet or paste raw QR below --</option>
+              {% for pk in sample_packets %}
+                <option value="{{ pk.outer_qr_payload }}">
+                  {{ pk.id }} · {{ pk.product_name }} ({{ pk.status }}) — Scratch: {{ pk.scratch_code }}
+                </option>
+              {% endfor %}
+              <option value="TAMPERED-FAKE-QR-999">Simulate Tampered / Fake Outer QR</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="v_soil">Your Plot Soil</label>
+              <select id="v_soil" name="soil">
+                <option value="Black" {% if selected_soil == 'Black' %}selected{% endif %}>Black Soil</option>
+                <option value="Red" {% if selected_soil == 'Red' %}selected{% endif %}>Red Soil</option>
+                <option value="Alluvial" {% if selected_soil == 'Alluvial' %}selected{% endif %}>Alluvial Soil</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="v_season">Current Season</label>
+              <select id="v_season" name="season">
+                <option value="Kharif" {% if selected_season == 'Kharif' %}selected{% endif %}>Kharif</option>
+                <option value="Rabi" {% if selected_season == 'Rabi' %}selected{% endif %}>Rabi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="outer_qr_payload_input">Outer QR Payload (Encrypted String)</label>
+          <input id="outer_qr_payload_input" type="text" name="outer_qr_payload" value="{{ raw_qr }}" placeholder="AGRIQR1:..." required />
+        </div>
+
+        <button type="submit" class="btn btn-farmer">Step 1: Verify Outer QR</button>
+      </form>
+    </div>
+
+    {% if step1_error %}
+      <div class="alert alert-error">
+        <strong>{{ step1_error }}</strong> — The Outer QR could not be decrypted with the official manufacturer key. Do not open or sow this packet.
+        <div style="margin-top:0.6rem;">
+          <a class="btn btn-danger btn-sm" href="{{ url_for('farmer_report_fake', reason='INVALID_QR') }}">Report Fake Outer QR</a>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if step1_product %}
+      <div class="card" style="border-top: 4px solid var(--farmer);">
+        {% if step1_product.is_recalled %}
+          <div class="alert alert-error">
+            <strong>{{ t('batch_recalled') }}</strong><br />
+            Reason: {{ step1_product.recall_reason or 'Quality control safety alert.' }}
+          </div>
+        {% endif %}
+
+        {% if step1_product.is_seller_blocked %}
+          <div class="alert alert-error">
+            <strong>WARNING:</strong> This manufacturer account is currently BLOCKED by Government Quality Control.
+          </div>
+        {% endif %}
+
+        {% if step1_product.is_expired %}
+          <div class="alert alert-warning">
+            <strong>EXPIRED LOT:</strong> Expiry date was {{ step1_product.expiry_date }}. Germination or potency may be compromised.
+          </div>
+        {% endif %}
+
+        {% if step1_product.soil_mismatch or step1_product.season_mismatch %}
+          <div class="alert alert-warning">
+            <strong>Agronomy Advisory:</strong> This product is rated for
+            <em>{{ step1_product.suitable_soils }}</em> soils in <em>{{ step1_product.suitable_seasons }}</em>,
+            which differs from your selected {{ selected_soil }} / {{ selected_season }} plot.
+          </div>
+        {% endif %}
+
+        <h3 style="margin-top:0;">{{ step1_product.name }}</h3>
+        <p class="muted" style="margin-top:0;">
+          Manufacturer: <strong>{{ step1_product.company }}</strong> · Batch: <span class="mono">{{ step1_product.batch_number }}</span><br />
+          Mfg: {{ step1_product.mfg_date }} · Expiry: {{ step1_product.expiry_date }} · Dosage: {{ step1_product.dosage }}
+        </p>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
+
+        <h4>Step 2: Scratch Foil &amp; Verify One-Time Inner Code</h4>
+        {% set first_unused = namespace(code='') %}
+        {% for pk in sample_packets %}
+          {% if pk.product_id == step1_product.id and pk.status == 'unused' and first_unused.code == '' %}
+            {% set first_unused.code = pk.scratch_code %}
+          {% endif %}
+        {% endfor %}
+
+        <div class="scratch-box">
+          <span class="scratch-code-text">{{ first_unused.code or 'ENTER-PACKET-CODE' }}</span>
+          <canvas
+            id="scratch-foil-canvas"
+            class="scratch-canvas"
+            width="280"
+            height="72"
+            data-demo-code="{{ first_unused.code }}"
+          ></canvas>
+        </div>
+
+        {% if first_unused.code %}
+          <button type="button" id="reveal-demo-code-btn" class="btn btn-outline btn-sm" style="margin-bottom:0.85rem;">
+            Quick Reveal &amp; Fill Unused Demo Code ({{ first_unused.code }})
+          </button>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('farmer_verify') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="step" value="2" />
+          <input type="hidden" name="product_id" value="{{ step1_product.id }}" />
+          <input type="hidden" name="outer_qr_payload" value="{{ raw_qr }}" />
+          <div class="form-group" style="max-width:340px;">
+            <label for="scratch_code_input">Enter 12-Character Scratch Code</label>
+            <input id="scratch_code_input" type="text" name="scratch_code" maxlength="16" placeholder="e.g. AGRI01011101" required />
+          </div>
+          <button type="submit" class="btn btn-farmer">Step 2: Redeem &amp; Verify Genuine</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if verification_result %}
+      <div class="card">
+        {% if verification_result.outcome == 'GENUINE' %}
+          <div class="alert alert-success" style="margin-bottom:0;">
+            <h3 style="margin:0 0 0.3rem 0;">{{ t('genuine') }}</h3>
+            Scratch code <span class="mono">{{ verification_result.scratch_code }}</span> verified and marked as redeemed. Safe to use as per recommended dosage.
+          </div>
+        {% elif verification_result.outcome == 'FAKE_ALREADY_USED' %}
+          <div class="alert alert-error">
+            <h3 style="margin:0 0 0.3rem 0;">{{ t('already_used') }}</h3>
+            Scratch code <span class="mono">{{ verification_result.scratch_code }}</span> was already redeemed earlier! This packet may be duplicated or refilled.
+          </div>
+          <a class="btn btn-danger btn-sm"
+             href="{{ url_for('farmer_report_fake', product_id=verification_result.product.id, product_name=verification_result.product.name, batch=verification_result.product.batch_number, reason='ALREADY_USED') }}">
+            Report Duplicate Code to Government
+          </a>
+        {% else %}
+          <div class="alert alert-error">
+            <h3 style="margin:0 0 0.3rem 0;">{{ t('invalid_code') }}</h3>
+            Scratch code <span class="mono">{{ verification_result.scratch_code }}</span> does not exist for this batch.
+          </div>
+          <a class="btn btn-danger btn-sm"
+             href="{{ url_for('farmer_report_fake', product_id=verification_result.product.id, product_name=verification_result.product.name, batch=verification_result.product.batch_number, reason='INVALID_CODE') }}">
+            Report Invalid Code to Government
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+  {% elif active_tab == 'report' %}
+    <div class="card" style="max-width:680px;">
+      <h2 style="margin-top:0; color:var(--danger);">Report Fake Seed / Pesticide / Suspicious Dealer</h2>
+      <form method="POST" action="{{ url_for('farmer_report_fake') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+        <input type="hidden" name="product_id" value="{{ prefill_product_id }}" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="r_pname">Product Name</label>
+            <input id="r_pname" type="text" name="product_name" value="{{ prefill_name }}" required />
+          </div>
+          <div class="form-group">
+            <label for="r_batch">Batch Number (if visible)</label>
+            <input id="r_batch" type="text" name="batch_number" value="{{ prefill_batch }}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="r_shop">Retailer / Agro Shop Name</label>
+          <input id="r_shop" type="text" name="seller_shop_name" placeholder="e.g. Kisan Krishi Seva Kendra" required />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="r_state">State</label>
+            <select id="r_state" name="state" required>
+              {% for st in states_districts.keys() %}
+                <option value="{{ st }}">{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="r_dist">District</label>
+            <input id="r_dist" type="text" name="district" placeholder="e.g. Pune" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="r_reason">Issue Reason</label>
+          <select id="r_reason" name="reason">
+            <option value="ALREADY_USED" {% if prefill_reason == 'ALREADY_USED' %}selected{% endif %}>Scratch Code Already Used</option>
+            <option value="INVALID_CODE" {% if prefill_reason == 'INVALID_CODE' %}selected{% endif %}>Invalid Scratch Code</option>
+            <option value="INVALID_QR" {% if prefill_reason == 'INVALID_QR' %}selected{% endif %}>Unverified / Tampered Outer QR</option>
+            <option value="SUSPICIOUS_SELLER" {% if prefill_reason == 'SUSPICIOUS_SELLER' %}selected{% endif %}>Suspicious / Unlicensed Shop or Tampered Seal</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="r_note">Additional Details</label>
+          <textarea id="r_note" name="note" rows="3" placeholder="Describe seal condition, invoice details, or dealer behaviour..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-danger">Submit Report to Enforcement Pipeline</button>
+      </form>
+    </div>
+
+  {% elif active_tab == 'advice' %}
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--farmer);">Smart Crop &amp; Fertilizer Recommendations (ICAR Aligned)</h2>
+      <form method="GET" action="{{ url_for('farmer_advice') }}" class="grid-3" style="align-items:end;">
+        <div class="form-group">
+          <label for="a_soil">Soil Type</label>
+          <select id="a_soil" name="soil">
+            <option value="All" {% if soil == 'All' %}selected{% endif %}>All Soils</option>
+            <option value="Black" {% if soil == 'Black' %}selected{% endif %}>Black Soil</option>
+            <option value="Red" {% if soil == 'Red' %}selected{% endif %}>Red Soil</option>
+            <option value="Alluvial" {% if soil == 'Alluvial' %}selected{% endif %}>Alluvial Soil</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="a_season">Season</label>
+          <select id="a_season" name="season">
+            <option value="All" {% if season == 'All' %}selected{% endif %}>All Seasons</option>
+            <option value="Kharif" {% if season == 'Kharif' %}selected{% endif %}>Kharif</option>
+            <option value="Rabi" {% if season == 'Rabi' %}selected{% endif %}>Rabi</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <button type="submit" class="btn btn-farmer">Filter Recommendations</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="grid-2">
+      {% for rec in recommendations %}
+        <div class="card">
+          <span class="badge badge-green">{{ rec.soil }} · {{ rec.season }}</span>
+          <h3 style="margin:0.5rem 0 0.35rem 0;">{{ rec.crop }}</h3>
+          <p style="margin:0.25rem 0;"><strong>Certified Seed:</strong> {{ rec.seed }}</p>
+          <p style="margin:0.25rem 0;"><strong>Fertilizer Schedule:</strong> {{ rec.fertilizer }}</p>
+          <p class="muted" style="margin:0.4rem 0 0 0;">{{ rec.sowing_tip }}</p>
+        </div>
+      {% endfor %}
+    </div>
+
+  {% elif active_tab == 'diseases' %}
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--farmer);">Plant Disease &amp; Pest Reference Library</h2>
+      <form method="GET" action="{{ url_for('farmer_diseases') }}" style="display:flex; gap:0.6rem;">
+        <input type="text" name="q" value="{{ search_q }}" placeholder="Search crop, pest, or symptom (e.g. Cotton, Rust, Fall Armyworm)..." />
+        <button type="submit" class="btn btn-farmer">Search</button>
+      </form>
+    </div>
+
+    <div class="grid-2">
+      {% for d in diseases %}
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="badge badge-slate">{{ d.crop }}</span>
+            <span class="badge {% if d.severity == 'High' %}badge-red{% else %}badge-amber{% endif %}">{{ d.severity }} Risk · {{ d.season }}</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.4rem 0;">{{ d.name }}</h3>
+          <p style="margin:0.25rem 0;"><strong>Symptoms:</strong> {{ d.symptoms }}</p>
+          <p style="margin:0.25rem 0;"><strong>Organic Control:</strong> {{ d.organic_treatment }}</p>
+          <p style="margin:0.25rem 0;"><strong>Chemical Control:</strong> {{ d.chemical_treatment }}</p>
+          <p style="margin:0.25rem 0;"><strong>Prevention:</strong> {{ d.prevention }}</p>
+          <p class="muted" style="margin:0.4rem 0 0 0;">Verified Input: <strong>{{ d.recommended_product }}</strong></p>
+        </div>
+      {% endfor %}
+    </div>
+
+  {% elif active_tab == 'history' %}
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--farmer);">Your Scan &amp; Verification History</h2>
+      {% if history %}
+        <table>
+          <thead>
+            <tr>
+              <th>Scanned At</th>
+              <th>Product &amp; Batch</th>
+              <th>Scratch Code</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td>{{ row.scanned_at }}</td>
+                <td>
+                  <strong>{{ row.product_name }}</strong><br />
+                  <span class="muted">{{ row.company or '' }} {% if row.batch_number %}· {{ row.batch_number }}{% endif %}</span>
+                </td>
+                <td class="mono">{{ row.scratch_code_entered or '—' }}</td>
+                <td>
+                  {% if row.outcome == 'GENUINE' %}
+                    <span class="badge badge-green">GENUINE</span>
+                  {% else %}
+                    <span class="badge badge-red">{{ row.outcome }}</span>
+                  {% endif %}
+                  {% if row.is_recalled %}<span class="badge badge-red">RECALLED</span>{% endif %}
+                  {% if row.is_expired %}<span class="badge badge-amber">EXPIRED</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No packet verifications recorded yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block role_nav %}
+  <nav class="nav-bar no-print">
+    <a href="{{ url_for('manufacturer_products') }}" class="{% if active_tab in ['products', 'sheet'] %}active manufacturer{% endif %}">{{ t('nav_products') }}</a>
+    <a href="{{ url_for('manufacturer_analytics') }}" class="{% if active_tab == 'analytics' %}active manufacturer{% endif %}">{{ t('nav_analytics') }}</a>
+    <a href="{{ url_for('manufacturer_reports') }}" class="{% if active_tab == 'reports' %}active manufacturer{% endif %}">{{ t('nav_reports') }}</a>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  {% if active_tab == 'products' %}
+    <div class="grid-2">
+      <div class="card">
+        <h2 style="margin-top:0; color:var(--manufacturer);">Register New Product Batch</h2>
+        <form method="POST" action="{{ url_for('manufacturer_products') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="add_product" />
+          <div class="form-group">
+            <label for="p_name">Product Name</label>
+            <input id="p_name" type="text" name="name" placeholder="e.g. AgroCorp Hybrid Maize-90" required />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="p_type">Category</label>
+              <select id="p_type" name="type">
+                <option value="seed">Certified Seed</option>
+                <option value="pesticide">Pesticide / Fungicide</option>
+                <option value="fertilizer">Fertilizer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="p_batch">Batch Number</label>
+              <input id="p_batch" type="text" name="batch_number" placeholder="MZ-2026-01" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="p_mfg">Mfg Date</label>
+              <input id="p_mfg" type="date" name="mfg_date" required />
+            </div>
+            <div class="form-group">
+              <label for="p_exp">Expiry Date</label>
+              <input id="p_exp" type="date" name="expiry_date" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="p_dosage">Recommended Dosage</label>
+            <input id="p_dosage" type="text" name="dosage" placeholder="e.g. 5 kg/acre" required />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="p_soils">Suitable Soils (comma-separated)</label>
+              <input id="p_soils" type="text" name="suitable_soils" value="Black,Red,Alluvial" />
+            </div>
+            <div class="form-group">
+              <label for="p_seasons">Suitable Seasons</label>
+              <input id="p_seasons" type="text" name="suitable_seasons" value="Kharif,Rabi" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="p_dis">Target Diseases / Pests</label>
+            <input id="p_dis" type="text" name="target_diseases" placeholder="Fall Armyworm, Rust" />
+          </div>
+          <button type="submit" class="btn btn-manufacturer">Add Product to Registry</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0; color:var(--manufacturer);">Generate Encrypted Dual-QR Packets</h2>
+        <p class="muted">
+          Each packet receives an AES-encrypted Outer QR payload and a unique 12-character one-time scratch code stored in MySQL.
+        </p>
+        <form method="POST" action="{{ url_for('manufacturer_products') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="generate_packets" />
+          <div class="form-group">
+            <label for="g_prod">Select Your Product</label>
+            <select id="g_prod" name="product_id" required>
+              {% for pr in products %}
+                <option value="{{ pr.id }}">{{ pr.name }} ({{ pr.batch_number }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="g_count">Packet Count (1 to 50)</label>
+            <input id="g_count" type="number" name="count" min="1" max="50" value="10" required />
+          </div>
+          <button type="submit" class="btn btn-manufacturer" {% if not products %}disabled{% endif %}>
+            Generate Packets
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Your Registered Products &amp; Print Sheets</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Product &amp; Batch</th>
+            <th>Expiry</th>
+            <th>Packets (Used / Total)</th>
+            <th>Status</th>
+            <th>Export / Print</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pr in products %}
+            <tr>
+              <td>
+                <strong>{{ pr.name }}</strong><br />
+                <span class="mono muted">{{ pr.batch_number }} · {{ pr.type }}</span>
+              </td>
+              <td>{{ pr.expiry_date }}</td>
+              <td>{{ pr.used_packets or 0 }} / {{ pr.total_packets or 0 }}</td>
+              <td>
+                {% if pr.is_recalled %}
+                  <span class="badge badge-red">RECALLED</span>
+                {% else %}
+                  <span class="badge badge-green">ACTIVE</span>
+                {% endif %}
+              </td>
+              <td style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <a class="btn btn-outline btn-sm" href="{{ url_for('manufacturer_print_sheet', product_id=pr.id) }}">Print Dual-QR Sheet</a>
+                <a class="btn btn-outline btn-sm" href="{{ url_for('manufacturer_packets_csv', product_id=pr.id) }}">CSV</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif active_tab == 'sheet' %}
+    <div class="card">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:1rem;">
+        <div>
+          <a href="{{ url_for('manufacturer_products') }}" class="btn btn-outline btn-sm">&larr; Back to Products</a>
+          <h2 style="margin:0.5rem 0 0 0;">Dual-QR Sticker Print Sheet — {{ product.name }}</h2>
+          <p class="muted" style="margin:0;">Batch: <span class="mono">{{ product.batch_number }}</span> · {{ packets | length }} packets</p>
+        </div>
+        <button type="button" class="btn btn-manufacturer" onclick="window.print()">Print Sticker Sheet</button>
+      </div>
+
+      <div class="sheet-grid">
+        {% for pk in packets %}
+          <div class="sticker-card">
+            <strong>{{ product.name }}</strong><br />
+            <span class="mono">{{ pk.id }}</span>
+            {% if qr_uri %}
+              <div style="margin:0.4rem 0;">
+                <img src="{{ qr_uri }}" alt="Outer QR for {{ pk.id }}" style="width:110px; height:110px;" />
+              </div>
+            {% endif %}
+            <div>Batch: <span class="mono">{{ pk.batch_number }}</span></div>
+            <div style="margin-top:0.3rem; background:#f1f5f9; padding:0.25rem; border-radius:4px;">
+              Inner Scratch: <strong class="mono">{{ pk.scratch_code }}</strong>
+            </div>
+            <div class="muted" style="margin-top:0.2rem;">Status: {{ pk.status }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  {% elif active_tab == 'analytics' %}
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="muted">Total Generated Packets</div>
+        <h2 style="margin:0.3rem 0 0 0;">{{ totals.packets }}</h2>
+      </div>
+      <div class="card">
+        <div class="muted">Verified by Farmers</div>
+        <h2 style="margin:0.3rem 0 0 0; color:var(--farmer);">{{ totals.used }}</h2>
+      </div>
+      <div class="card">
+        <div class="muted">Recalled Batches</div>
+        <h2 style="margin:0.3rem 0 0 0; color:var(--danger);">{{ totals.recalled }}</h2>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--manufacturer);">Batch Redemption &amp; Voluntary Recall Controls</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Product &amp; Batch</th>
+            <th>Redeemed / Total</th>
+            <th>Status</th>
+            <th>Recall Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pr in products %}
+            <tr>
+              <td>
+                <strong>{{ pr.name }}</strong><br />
+                <span class="mono muted">{{ pr.batch_number }}</span>
+              </td>
+              <td>{{ pr.used_packets or 0 }} / {{ pr.total_packets or 0 }}</td>
+              <td>
+                {% if pr.is_recalled %}
+                  <span class="badge badge-red">RECALLED ({{ pr.recalled_by }})</span><br />
+                  <span class="muted">{{ pr.recall_reason }}</span>
+                {% else %}
+                  <span class="badge badge-green">ACTIVE</span>
+                {% endif %}
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('manufacturer_analytics') }}" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="product_id" value="{{ pr.id }}" />
+                  {% if pr.is_recalled %}
+                    <input type="hidden" name="action" value="reinstate" />
+                    <button type="submit" class="btn btn-outline btn-sm">Reinstate Batch</button>
+                  {% else %}
+                    <input type="hidden" name="action" value="recall" />
+                    <input type="text" name="recall_reason" placeholder="Recall reason..." style="width:180px;" />
+                    <button type="submit" class="btn btn-danger btn-sm">Issue Recall</button>
+                  {% endif %}
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif active_tab == 'reports' %}
+    <div class="card">
+      <h2 style="margin-top:0; color:var(--manufacturer);">Fake Input Alerts on Your Brand's Products</h2>
+      <p class="muted">Scoped strictly to products registered under your company.</p>
+      {% if reports %}
+        <table>
+          <thead>
+            <tr>
+              <th>Case ID</th>
+              <th>Product &amp; Batch</th>
+              <th>Shop &amp; Location</th>
+              <th>Reason</th>
+              <th>Gov Stage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reports %}
+              <tr>
+                <td class="mono">{{ r.id }}</td>
+                <td><strong>{{ r.product_name }}</strong><br /><span class="mono muted">{{ r.batch_number or '—' }}</span></td>
+                <td>{{ r.seller_shop_name }}<br /><span class="muted">{{ r.district }}, {{ r.state }}</span></td>
+                <td><span class="badge badge-red">{{ r.reason }}</span></td>
+                <td><span class="badge badge-amber">{{ r.case_status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No counterfeit reports filed against your products.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block content %}
+  <div style="max-width:520px; margin: 0 auto;">
+    <p style="margin-bottom:0.8rem;">
+      <a href="{{ url_for('login_landing') }}" class="btn btn-outline btn-sm">&larr; Back to Role Selection</a>
+    </p>
+
+    <div class="card role-card {{ portal_role }}" style="cursor:default;">
+      {% if portal_role == 'farmer' %}
+        <span class="role-pill farmer">FARMER PORTAL</span>
+        <h2 style="margin:0.5rem 0 1rem 0; color:var(--farmer);">{{ t('farmer_login') }}</h2>
+
+        {% if mode == 'signup' %}
+          <form method="POST" action="{{ url_for('login_farmer') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="signup" />
+            <div class="form-group">
+              <label for="f_name">Full Name</label>
+              <input id="f_name" type="text" name="name" required />
+            </div>
+            <div class="form-group">
+              <label for="f_mobile">10-Digit Mobile Number</label>
+              <input id="f_mobile" type="text" name="mobile" pattern="[0-9]{10}" maxlength="10" required />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="f_village">Village</label>
+                <input id="f_village" type="text" name="village" required />
+              </div>
+              <div class="form-group">
+                <label for="f_district">District</label>
+                <input id="f_district" type="text" name="district" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="f_state">State</label>
+              <select id="f_state" name="state" required>
+                {% for st in states_districts.keys() %}
+                  <option value="{{ st }}">{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="f_signup_pw">Password (min 6 characters)</label>
+              <div class="password-wrap">
+                <input id="f_signup_pw" type="password" name="password" minlength="6" required />
+                <button type="button" class="btn btn-outline btn-sm" data-toggle-pw="f_signup_pw">Show</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-farmer" style="width:100%;">Create Farmer Account</button>
+          </form>
+          <p class="muted" style="margin-top:0.85rem;">
+            Already registered? <a href="{{ url_for('login_farmer') }}">Sign in as Farmer</a>
+          </p>
+        {% else %}
+          <form method="POST" action="{{ url_for('login_farmer') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="login" />
+            <div class="form-group">
+              <label for="f_login_id">Registered Mobile Number</label>
+              <input id="f_login_id" type="text" name="identifier" placeholder="9876543210" required />
+            </div>
+            <div class="form-group">
+              <label for="f_login_pw">Password</label>
+              <div class="password-wrap">
+                <input id="f_login_pw" type="password" name="password" required />
+                <button type="button" class="btn btn-outline btn-sm" data-toggle-pw="f_login_pw">Show</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-farmer" style="width:100%;" {% if lock_seconds > 0 %}disabled{% endif %}>
+              Sign In to Farmer Portal
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('login_farmer') }}" style="margin-top:0.5rem;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="login" />
+            <input type="hidden" name="identifier" value="9876543210" />
+            <input type="hidden" name="password" value="Farmer@123" />
+            <button type="submit" class="btn btn-outline" style="width:100%; border-color:var(--farmer); color:var(--farmer);" {% if lock_seconds > 0 %}disabled{% endif %}>
+              Instant Fake Login (Demo Farmer)
+            </button>
+          </form>
+          <p class="muted" style="margin-top:0.85rem;">
+            New farmer? <a href="{{ url_for('login_farmer', mode='signup') }}">Sign up with mobile number</a>
+          </p>
+        {% endif %}
+
+        <details style="margin-top:1rem; background:var(--farmer-soft); padding:0.7rem; border-radius:8px;">
+          <summary style="cursor:pointer; font-weight:600;">Demo Farmer Credentials</summary>
+          <p class="mono" style="margin:0.5rem 0 0 0; font-size:0.85rem;">
+            Mobile: 9876543210<br />
+            Password: Farmer@123
+          </p>
+        </details>
+
+      {% elif portal_role == 'manufacturer' %}
+        <span class="role-pill manufacturer">MANUFACTURER PORTAL</span>
+        <h2 style="margin:0.5rem 0 1rem 0; color:var(--manufacturer);">{{ t('manufacturer_login') }}</h2>
+
+        {% if mode == 'signup' %}
+          <form method="POST" action="{{ url_for('login_manufacturer') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="signup" />
+            <div class="form-group">
+              <label for="m_biz">Business Name</label>
+              <input id="m_biz" type="text" name="business_name" required />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="m_owner">Owner Name</label>
+                <input id="m_owner" type="text" name="owner_name" required />
+              </div>
+              <div class="form-group">
+                <label for="m_email">Business Email</label>
+                <input id="m_email" type="email" name="email" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="m_gst">GST Number</label>
+                <input id="m_gst" type="text" name="gst_number" required />
+              </div>
+              <div class="form-group">
+                <label for="m_lic">Seed / Pesticide License No.</label>
+                <input id="m_lic" type="text" name="license_number" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="m_phone">Phone</label>
+                <input id="m_phone" type="text" name="phone" required />
+              </div>
+              <div class="form-group">
+                <label for="m_state">State</label>
+                <select id="m_state" name="state" required>
+                  {% for st in states_districts.keys() %}
+                    <option value="{{ st }}">{{ st }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="m_dist">District</label>
+                <input id="m_dist" type="text" name="district" required />
+              </div>
+              <div class="form-group">
+                <label for="m_addr">Registered Address</label>
+                <input id="m_addr" type="text" name="address" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="m_signup_pw">Password (min 6 characters)</label>
+              <div class="password-wrap">
+                <input id="m_signup_pw" type="password" name="password" minlength="6" required />
+                <button type="button" class="btn btn-outline btn-sm" data-toggle-pw="m_signup_pw">Show</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-manufacturer" style="width:100%;">Register Manufacturer (Pending Approval)</button>
+          </form>
+          <p class="muted" style="margin-top:0.85rem;">
+            Already approved? <a href="{{ url_for('login_manufacturer') }}">Sign in as Manufacturer</a>
+          </p>
+        {% else %}
+          <form method="POST" action="{{ url_for('login_manufacturer') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="login" />
+            <div class="form-group">
+              <label for="m_login_id">Company Email</label>
+              <input id="m_login_id" type="email" name="identifier" placeholder="demo@agrocorp.com" required />
+            </div>
+            <div class="form-group">
+              <label for="m_login_pw">Password</label>
+              <div class="password-wrap">
+                <input id="m_login_pw" type="password" name="password" required />
+                <button type="button" class="btn btn-outline btn-sm" data-toggle-pw="m_login_pw">Show</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-manufacturer" style="width:100%;" {% if lock_seconds > 0 %}disabled{% endif %}>
+              Sign In to Manufacturer Portal
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('login_manufacturer') }}" style="margin-top:0.5rem;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="action" value="login" />
+            <input type="hidden" name="identifier" value="demo@agrocorp.com" />
+            <input type="hidden" name="password" value="Maker@123" />
+            <button type="submit" class="btn btn-outline" style="width:100%; border-color:var(--manufacturer); color:var(--manufacturer);" {% if lock_seconds > 0 %}disabled{% endif %}>
+              Instant Fake Login (Approved Manufacturer)
+            </button>
+          </form>
+          <p class="muted" style="margin-top:0.85rem;">
+            New manufacturer? <a href="{{ url_for('login_manufacturer', mode='signup') }}">Apply for seller approval</a>
+          </p>
+        {% endif %}
+
+        <details style="margin-top:1rem; background:var(--manufacturer-soft); padding:0.7rem; border-radius:8px;">
+          <summary style="cursor:pointer; font-weight:600;">Demo Manufacturer Credentials</summary>
+          <div class="mono" style="margin-top:0.5rem; font-size:0.82rem;">
+            Approved: demo@agrocorp.com / Maker@123<br />
+            Pending: new@seedco.com / Maker@123<br />
+            Blocked: fake@dupseeds.com / Maker@123
+          </div>
+        </details>
+
+      {% elif portal_role == 'government' %}
+        <span class="role-pill government">GOVERNMENT PORTAL</span>
+        <h2 style="margin:0.5rem 0 0.4rem 0; color:var(--government);">{{ t('government_login') }}</h2>
+        <p class="muted" style="margin-top:0;">
+          Authorized Quality Control Inspectors only. Public registration is disabled.
+        </p>
+
+        <form method="POST" action="{{ url_for('login_government') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+          <div class="form-group">
+            <label for="g_login_id">Official ID</label>
+            <input id="g_login_id" type="text" name="identifier" placeholder="GOV-001" required />
+          </div>
+          <div class="form-group">
+            <label for="g_login_pw">Password</label>
+            <div class="password-wrap">
+              <input id="g_login_pw" type="password" name="password" required />
+              <button type="button" class="btn btn-outline btn-sm" data-toggle-pw="g_login_pw">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-government" style="width:100%;" {% if lock_seconds > 0 %}disabled{% endif %}>
+            Sign In to Government Portal
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('login_government') }}" style="margin-top:0.5rem;">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="identifier" value="GOV-001" />
+          <input type="hidden" name="password" value="Gov@12345" />
+          <button type="submit" class="btn btn-outline" style="width:100%; border-color:var(--government); color:var(--government);" {% if lock_seconds > 0 %}disabled{% endif %}>
+            Instant Fake Login (Demo Official)
+          </button>
+        </form>
+
+        <details style="margin-top:1rem; background:var(--government-soft); padding:0.7rem; border-radius:8px;">
+          <summary style="cursor:pointer; font-weight:600;">Demo Government Credentials</summary>
+          <p class="mono" style="margin:0.5rem 0 0 0; font-size:0.85rem;">
+            Official ID: GOV-001<br />
+            Password: Gov@12345
+          </p>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

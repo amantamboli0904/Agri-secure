@@ -1,0 +1,485 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'tamboliaman2008@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isSellerOwner(sellerId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/sellers/$(sellerId))
+        && get(/databases/$(database)/documents/sellers/$(sellerId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isPacketOwner(packetId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/packets/$(packetId))
+        && get(/databases/$(database)/documents/packets/$(packetId)).data.ownerUid == request.auth.uid;
+    }
+
+    // 3. Entity Validation Helpers (Create + Update Blueprints)
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'name', 'state', 'district', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'name', 'state', 'district', 'soil', 'season', 'sellerId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.role in ['farmer', 'manufacturer', 'government']
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 60
+        && (!('soil' in data) || data.soil in ['Black', 'Red', 'Alluvial'])
+        && (!('season' in data) || data.season in ['Kharif', 'Rabi'])
+        && (!('sellerId' in data) || (data.sellerId is string && isValidId(data.sellerId)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, uid) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'mobile', 'village', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 24))
+        && (!('village' in data) || (data.village is string && data.village.size() <= 100))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'officialId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'officialId', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.officialId is string && data.officialId.size() >= 2 && data.officialId.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSeller(data, sellerId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'businessName', 'ownerName', 'gstNumber', 'licenseNumber', 'state', 'district', 'status', 'registeredAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'businessName', 'ownerName', 'gstNumber', 'licenseNumber', 'state', 'district', 'status', 'registeredAt', 'updatedAt'])
+        && data.id is string && data.id == sellerId && isValidId(data.id)
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
+        && data.gstNumber is string && data.gstNumber.size() == 15 && data.gstNumber.matches('^[0-9A-Z]{15}$')
+        && data.licenseNumber is string && data.licenseNumber.size() >= 4 && data.licenseNumber.size() <= 60
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 60
+        && data.status in ['Pending', 'Approved', 'Blocked']
+        && data.registeredAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSellerPrivate(data) {
+      return data.keys().hasAll(['ownerUid', 'email', 'phone', 'address', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'email', 'phone', 'address', 'updatedAt'])
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24
+        && data.address is string && data.address.size() >= 3 && data.address.size() <= 250
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll(['id', 'sellerId', 'ownerUid', 'name', 'type', 'company', 'batchNumber', 'mfgDate', 'expiryDate', 'dosage', 'suitableSoils', 'suitableSeasons', 'targetDiseases', 'isRecalled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sellerId', 'ownerUid', 'name', 'type', 'company', 'batchNumber', 'mfgDate', 'expiryDate', 'dosage', 'suitableSoils', 'suitableSeasons', 'targetDiseases', 'isRecalled', 'recallReason', 'recalledBy', 'recalledAt', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == productId && isValidId(data.id)
+        && data.sellerId is string && isValidId(data.sellerId)
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.type in ['seed', 'pesticide', 'fertilizer']
+        && data.company is string && data.company.size() >= 2 && data.company.size() <= 140
+        && data.batchNumber is string && data.batchNumber.size() >= 2 && data.batchNumber.size() <= 60
+        && data.mfgDate is string && data.mfgDate.size() == 10 && data.mfgDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.expiryDate is string && data.expiryDate.size() == 10 && data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.dosage is string && data.dosage.size() >= 2 && data.dosage.size() <= 240
+        && data.suitableSoils is list && data.suitableSoils.size() >= 1 && data.suitableSoils.size() <= 3
+        && data.suitableSoils[0] is string && data.suitableSoils.hasOnly(['Black', 'Red', 'Alluvial'])
+        && data.suitableSeasons is list && data.suitableSeasons.size() >= 1 && data.suitableSeasons.size() <= 2
+        && data.suitableSeasons[0] is string && data.suitableSeasons.hasOnly(['Kharif', 'Rabi'])
+        && data.targetDiseases is list && data.targetDiseases.size() <= 10
+        && (data.targetDiseases.size() == 0 || data.targetDiseases[0] is string)
+        && data.isRecalled is bool
+        && (!('recallReason' in data) || (data.recallReason is string && data.recallReason.size() <= 300))
+        && (!('recalledBy' in data) || data.recalledBy in ['manufacturer', 'government'])
+        && (!('recalledAt' in data) || data.recalledAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPacket(data, packetId) {
+      return data.keys().hasAll(['id', 'productId', 'ownerUid', 'batchNumber', 'serialNumber', 'outerQrPayload', 'scratchCodeHash', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'productId', 'ownerUid', 'batchNumber', 'serialNumber', 'outerQrPayload', 'scratchCodeHash', 'status', 'redeemedByUid', 'redeemedAt', 'createdAt'])
+        && data.id is string && data.id == packetId && isValidId(data.id)
+        && data.productId is string && isValidId(data.productId)
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.batchNumber is string && data.batchNumber.size() >= 2 && data.batchNumber.size() <= 60
+        && data.serialNumber is int && data.serialNumber >= 1 && data.serialNumber <= 100000
+        && data.outerQrPayload is string && data.outerQrPayload.size() >= 10 && data.outerQrPayload.size() <= 500
+        && data.scratchCodeHash is string && data.scratchCodeHash.size() == 64 && data.scratchCodeHash.matches('^[a-f0-9]{64}$')
+        && data.status in ['unused', 'used']
+        && (!('redeemedByUid' in data) || (data.redeemedByUid is string && isValidId(data.redeemedByUid)))
+        && (!('redeemedAt' in data) || data.redeemedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPacketSecret(data) {
+      return data.keys().hasAll(['ownerUid', 'scratchCode', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'scratchCode', 'createdAt'])
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.scratchCode is string && data.scratchCode.size() == 12 && data.scratchCode.matches('^[A-Z0-9]{12}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidScanHistory(data, scanId) {
+      return data.keys().hasAll(['id', 'userId', 'scannedAt', 'productName', 'outcome', 'isExpired', 'isSellerBlocked', 'isRecalled'])
+        && data.keys().hasOnly(['id', 'userId', 'scannedAt', 'productId', 'productName', 'company', 'batchNumber', 'scratchCodeEntered', 'outcome', 'isExpired', 'isSellerBlocked', 'isRecalled'])
+        && data.id is string && data.id == scanId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.scannedAt is timestamp
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && (!('company' in data) || (data.company is string && data.company.size() <= 140))
+        && (!('batchNumber' in data) || (data.batchNumber is string && data.batchNumber.size() <= 60))
+        && (!('scratchCodeEntered' in data) || (data.scratchCodeEntered is string && data.scratchCodeEntered.size() <= 20))
+        && data.outcome in ['GENUINE', 'FAKE_ALREADY_USED', 'FAKE_INVALID_CODE', 'POSSIBLY_FAKE_QR']
+        && data.isExpired is bool
+        && data.isSellerBlocked is bool
+        && data.isRecalled is bool;
+    }
+
+    function isValidFakeReport(data, reportId) {
+      return data.keys().hasAll(['id', 'reporterUid', 'productName', 'sellerShopName', 'state', 'district', 'reason', 'reportedAt', 'caseStatus', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'reporterUid', 'productId', 'sellerUid', 'productName', 'batchNumber', 'sellerShopName', 'state', 'district', 'reason', 'note', 'photoDataUrl', 'reportedAt', 'caseStatus', 'sampleId', 'inspectorNote', 'updatedAt'])
+        && data.id is string && data.id == reportId && isValidId(data.id)
+        && data.reporterUid is string && isValidId(data.reporterUid)
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && (!('sellerUid' in data) || (data.sellerUid is string && data.sellerUid.size() <= 128))
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && (!('batchNumber' in data) || (data.batchNumber is string && data.batchNumber.size() <= 60))
+        && data.sellerShopName is string && data.sellerShopName.size() >= 1 && data.sellerShopName.size() <= 140
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 60
+        && data.reason in ['ALREADY_USED', 'INVALID_CODE', 'INVALID_QR', 'SUSPICIOUS_SELLER']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 600))
+        && (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 80000))
+        && data.reportedAt is timestamp
+        && data.caseStatus in ['Reported', 'Field Inspection', 'Lab Analysis', 'Resolved']
+        && (!('sampleId' in data) || (data.sampleId is string && data.sampleId.size() <= 40))
+        && (!('inspectorNote' in data) || (data.inspectorNote is string && data.inspectorNote.size() <= 600))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMetrics(data) {
+      return data.keys().hasAll(['fakeDetectionsCount', 'updatedAt'])
+        && data.keys().hasOnly(['fakeDetectionsCount', 'updatedAt'])
+        && data.fakeDetectionsCount is int
+        && data.fakeDetectionsCount >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Startup connectivity check document
+    match /test/{docId} {
+      allow get: if isVerifiedUser() && docId == 'connection';
+    }
+
+    // Authorized Government Admins
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isValidAdminRecord(incoming(), uid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update, delete: if isValidId(uid) && isBootstrappedAdmin();
+    }
+
+    // Users (Non-PII Role Profiles)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role in ['farmer', 'manufacturer'] || (incoming().role == 'government' && isAdmin()));
+      allow update: if isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'state', 'district', 'soil', 'season', 'sellerId', 'updatedAt'])
+            && (!('sellerId' in incoming()) || (
+              existing().role == 'manufacturer'
+              && existsAfter(/databases/$(database)/documents/sellers/$(incoming().sellerId))
+            ))
+          )
+        );
+
+      // Isolated PII Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(uid) && docId == 'info' && (isOwner(uid) || isAdmin());
+        allow create: if isValidId(uid)
+          && docId == 'info'
+          && (isOwner(uid) || isAdmin())
+          && isValidUserPrivateInfo(incoming(), uid)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(uid));
+        allow update: if isValidId(uid)
+          && docId == 'info'
+          && (isOwner(uid) || isAdmin())
+          && isValidUserPrivateInfo(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'mobile', 'village', 'updatedAt']);
+      }
+    }
+
+    // Sellers (Non-PII Business & Regulatory Status)
+    match /sellers/{sellerId} {
+      allow get: if isValidId(sellerId) && isVerifiedUser();
+      allow list: if isAdmin() || (
+        isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid
+          || resource.data.status in ['Approved', 'Blocked']
+        )
+      );
+      allow create: if isValidId(sellerId)
+        && isVerifiedUser()
+        && isValidSeller(incoming(), sellerId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().registeredAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manufacturer';
+      allow update: if isValidId(sellerId)
+        && isValidSeller(incoming(), sellerId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().registeredAt == existing().registeredAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'ownerName', 'state', 'district', 'updatedAt'])
+          )
+        );
+
+      // Isolated Seller Contact PII
+      match /private/{docId} {
+        allow get: if isValidId(sellerId) && docId == 'contact' && (isSellerOwner(sellerId) || isAdmin());
+        allow create: if isValidId(sellerId)
+          && docId == 'contact'
+          && isVerifiedUser()
+          && isValidSellerPrivate(incoming())
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/sellers/$(sellerId))
+          && getAfter(/databases/$(database)/documents/sellers/$(sellerId)).data.ownerUid == incoming().ownerUid
+          && (incoming().ownerUid == request.auth.uid || isAdmin());
+        allow update: if isValidId(sellerId)
+          && docId == 'contact'
+          && isVerifiedUser()
+          && isValidSellerPrivate(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().updatedAt == request.time
+          && (isSellerOwner(sellerId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'address', 'updatedAt']);
+      }
+    }
+
+    // Products
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isVerifiedUser();
+      allow list: if isAdmin() || (
+        isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid
+          || resource.data.isRecalled == false
+        )
+      );
+      allow create: if isValidId(productId)
+        && isVerifiedUser()
+        && isValidProduct(incoming(), productId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().isRecalled == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/sellers/$(incoming().sellerId))
+        && get(/databases/$(database)/documents/sellers/$(incoming().sellerId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/sellers/$(incoming().sellerId)).data.status == 'Approved';
+      allow update: if isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().id == existing().id
+        && incoming().sellerId == existing().sellerId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRecalled', 'recallReason', 'recalledBy', 'recalledAt', 'updatedAt'])
+            && (!incoming().isRecalled || (incoming().recalledBy == 'government' && incoming().recalledAt == request.time))
+          )
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRecalled', 'recallReason', 'recalledBy', 'recalledAt', 'updatedAt'])
+            && (!incoming().isRecalled || (incoming().recalledBy == 'manufacturer' && incoming().recalledAt == request.time))
+          )
+        );
+    }
+
+    // Dual-QR Verification Packets (Zero plaintext scratch codes stored here)
+    match /packets/{packetId} {
+      allow get: if isValidId(packetId) && isVerifiedUser();
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(packetId)
+        && isVerifiedUser()
+        && isValidPacket(incoming(), packetId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'unused'
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.ownerUid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/packets/$(packetId)/secret/slip);
+      allow update: if isValidId(packetId)
+        && isVerifiedUser()
+        && isValidPacket(incoming(), packetId)
+        && incoming().id == existing().id
+        && incoming().productId == existing().productId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().batchNumber == existing().batchNumber
+        && incoming().serialNumber == existing().serialNumber
+        && incoming().outerQrPayload == existing().outerQrPayload
+        && incoming().scratchCodeHash == existing().scratchCodeHash
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            existing().status == 'unused'
+            && incoming().status == 'used'
+            && incoming().redeemedByUid == request.auth.uid
+            && incoming().redeemedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'redeemedByUid', 'redeemedAt'])
+          )
+        );
+
+      // Manufacturer-only Secret Scratch Slip
+      match /secret/{docId} {
+        allow get: if isValidId(packetId) && docId == 'slip' && (isPacketOwner(packetId) || isAdmin());
+        allow create: if isValidId(packetId)
+          && docId == 'slip'
+          && isVerifiedUser()
+          && isValidPacketSecret(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/packets/$(packetId))
+          && getAfter(/databases/$(database)/documents/packets/$(packetId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    // Farmer Scan History
+    match /scanHistory/{scanId} {
+      allow get: if isValidId(scanId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scanId)
+        && isVerifiedUser()
+        && isValidScanHistory(incoming(), scanId)
+        && incoming().userId == request.auth.uid
+        && incoming().scannedAt == request.time;
+      allow delete: if isValidId(scanId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Counterfeit Reports & Field Enforcement Cases
+    match /fakeReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && (
+        existing().reporterUid == request.auth.uid
+        || existing().sellerUid == request.auth.uid
+        || isAdmin()
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser() && (
+          resource.data.reporterUid == request.auth.uid
+          || resource.data.sellerUid == request.auth.uid
+        )
+      );
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidFakeReport(incoming(), reportId)
+        && incoming().reporterUid == request.auth.uid
+        && incoming().caseStatus == 'Reported'
+        && incoming().reportedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidFakeReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().reportedAt == existing().reportedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caseStatus', 'sampleId', 'inspectorNote', 'updatedAt']);
+    }
+
+    // Global Counterfeit Detection Counter
+    match /metrics/{docId} {
+      allow get: if docId == 'global' && isVerifiedUser();
+      allow create: if docId == 'global'
+        && isVerifiedUser()
+        && isValidMetrics(incoming())
+        && incoming().fakeDetectionsCount >= 0
+        && incoming().fakeDetectionsCount <= 1
+        && incoming().updatedAt == request.time;
+      allow update: if docId == 'global'
+        && isVerifiedUser()
+        && isValidMetrics(incoming())
+        && incoming().fakeDetectionsCount >= existing().fakeDetectionsCount
+        && incoming().fakeDetectionsCount <= existing().fakeDetectionsCount + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fakeDetectionsCount', 'updatedAt']);
+    }
+  }
+}
