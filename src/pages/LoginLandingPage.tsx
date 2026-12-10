@@ -1,4 +1,5 @@
-import { ArrowRight, Building2, Landmark, Lock, ShieldAlert, ShieldCheck, Sprout } from 'lucide-react';
+import { ArrowRight, Building2, Landmark, Lock, ShieldAlert, Sprout } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import type { AuthRole, Language } from '../types';
 import type { TranslationDictionary } from '../lib/i18n';
 
@@ -73,9 +74,7 @@ export function LoginLandingPage({
       <header className="bg-white border-b border-[#E3E7EE] sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#1B6E3B] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-white" aria-hidden="true" />
-            </div>
+            <BrandLogo size="sm" />
             <div>
               <span className="font-display text-lg font-bold tracking-tight text-[#18202A] block leading-none">
                 {t.appName}
