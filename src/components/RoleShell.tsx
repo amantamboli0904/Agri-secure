@@ -249,25 +249,25 @@ export function RoleShell({
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Role Top Header */}
         <header className="no-print sticky top-0 z-30 h-14 bg-white border-b border-[#E3E7EE]">
-          <div className="h-full px-3 sm:px-6 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-full px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="lg:hidden min-h-[42px] min-w-[42px] flex items-center justify-center rounded-lg text-[#374151] hover:bg-[#F3F4F6] shrink-0"
+                className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#374151] hover:bg-[#F3F4F6] shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              <div className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-bold ${theme.badgeBg} ${theme.badgeText} truncate`}>
+              <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-lg border text-xs font-bold ${theme.badgeBg} ${theme.badgeText} min-w-0 max-w-full`}>
                 <RoleIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{session.name}</span>
-                <span className="hidden sm:inline font-normal opacity-80">· {theme.roleLabel}</span>
+                <span className="hidden sm:inline font-normal opacity-80 shrink-0">· {theme.roleLabel}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <div
                 className="flex items-center bg-[#F3F5F8] p-0.5 rounded-lg border border-[#DCE1E8]"
                 role="group"
@@ -280,7 +280,7 @@ export function RoleShell({
                       key={item.code}
                       type="button"
                       onClick={() => onLanguageChange(item.code)}
-                      className={`px-2 py-1 min-h-[32px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      className={`px-1.5 sm:px-2 py-1 min-h-[32px] text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                         active ? 'bg-[#222A32] text-white' : 'text-[#4B5563] hover:text-[#18202A]'
                       }`}
                     >
@@ -293,10 +293,12 @@ export function RoleShell({
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B42318] text-xs font-bold transition-colors whitespace-nowrap"
+                aria-label={t.logoutBtn}
+                title={t.logoutBtn}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2 sm:px-3 py-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B42318] text-xs font-bold transition-colors whitespace-nowrap"
               >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.logoutBtn}</span>
+                <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.logoutBtn}</span>
               </button>
             </div>
           </div>

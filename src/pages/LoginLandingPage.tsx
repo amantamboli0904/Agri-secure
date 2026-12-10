@@ -72,34 +72,39 @@ export function LoginLandingPage({
     <div className="min-h-screen bg-[#F5F7FA] text-[#18202A] flex flex-col">
       {/* Header with Logo & Language Switcher ONLY */}
       <header className="bg-white border-b border-[#E3E7EE] sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <BrandLogo size="sm" />
-            <div>
-              <span className="font-display text-lg font-bold tracking-tight text-[#18202A] block leading-none">
+            <div className="min-w-0">
+              <span className="font-display text-base sm:text-lg font-bold tracking-tight text-[#18202A] block leading-tight whitespace-nowrap">
                 {t.appName}
               </span>
-              <span className="text-[11px] font-medium text-[#5A6577]">{t.tagline}</span>
+              <span className="text-[10px] sm:text-[11px] font-medium text-[#5A6577] block truncate">
+                {t.tagline}
+              </span>
             </div>
           </div>
 
           <div
-            className="flex items-center bg-[#F3F5F8] p-1 rounded-lg border border-[#DCE1E8]"
+            className="flex items-center bg-[#F3F5F8] p-0.5 sm:p-1 rounded-lg border border-[#DCE1E8] shrink-0"
             role="group"
             aria-label="Language switcher"
           >
             {LANGUAGES.map((item) => {
               const active = language === item.code;
+              const shortLabel =
+                item.code === 'en' ? 'EN' : item.code === 'hi' ? 'हिं' : 'मर';
               return (
                 <button
                   key={item.code}
                   type="button"
                   onClick={() => onLanguageChange(item.code)}
-                  className={`px-2.5 py-1 min-h-[34px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-1 min-h-[34px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                     active ? 'bg-[#222A32] text-white' : 'text-[#4B5563] hover:text-[#18202A]'
                   }`}
                 >
-                  {item.label}
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
                 </button>
               );
             })}

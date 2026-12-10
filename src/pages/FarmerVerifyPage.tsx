@@ -404,24 +404,90 @@ export function FarmerVerifyPage({
     ? DISEASES_DATA.filter((d) => scannedProduct.targetDiseases.includes(d.id))
     : [];
 
+  const cleanScratchCount = scratchInput.replace(/[^A-Z0-9]/gi, '').length;
+  const formattedScratchPreview = scratchInput
+    .replace(/[^A-Z0-9]/gi, '')
+    .toUpperCase()
+    .replace(/(.{4})(?=.)/g, '$1-');
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#142319]">{t.verifyTitle}</h1>
-          <p className="mt-1 text-sm sm:text-base text-[#4B5B4E]">{t.verifySubtitle}</p>
+          <h1 className="font-display text-xl sm:text-3xl font-bold text-[#142319]">{t.verifyTitle}</h1>
+          <p className="mt-1 text-xs sm:text-base text-[#4B5B4E] leading-relaxed">{t.verifySubtitle}</p>
         </div>
 
         {(scannedProduct || qrFailed) && (
           <button
             type="button"
             onClick={resetVerification}
-            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#CBD4C5] hover:bg-[#EFF3EC] text-sm font-semibold text-[#142319] shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#CBD4C5] hover:bg-[#EFF3EC] text-sm font-semibold text-[#142319] shrink-0"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             {t.scanAnotherBtn}
           </button>
         )}
+      </div>
+
+      {/* Clear 2-Step Dual-QR + Serial Progress Strip */}
+      <div
+        className="grid grid-cols-2 gap-2 sm:gap-3"
+        aria-label="Dual-QR verification steps"
+      >
+        <div
+          className={`rounded-xl border px-3 py-2.5 flex items-center gap-2 ${
+            scannedProduct
+              ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#14532D]'
+              : qrFailed
+                ? 'bg-[#FEF3F2] border-[#FECDCA] text-[#912018]'
+                : 'bg-white border-[#1B6E3B] text-[#142319] ring-1 ring-[#1B6E3B]/20'
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+              scannedProduct
+                ? 'bg-[#1B6E3B] text-white'
+                : qrFailed
+                  ? 'bg-[#B42318] text-white'
+                  : 'bg-[#1B6E3B] text-white'
+            }`}
+          >
+            1
+          </span>
+          <span className="text-xs sm:text-sm font-semibold leading-tight line-clamp-2">
+            {t.step1Label}
+          </span>
+        </div>
+
+        <div
+          className={`rounded-xl border px-3 py-2.5 flex items-center gap-2 ${
+            step2Result?.outcome === 'GENUINE'
+              ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#14532D]'
+              : step2Result
+                ? 'bg-[#FEF3F2] border-[#FECDCA] text-[#912018]'
+                : scannedProduct
+                  ? 'bg-[#FFF8EB] border-[#D9822B] text-[#92400E] ring-1 ring-[#D9822B]/25'
+                  : 'bg-[#F8FAF7] border-[#DCE2D7] text-[#5A6577]'
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+              step2Result?.outcome === 'GENUINE'
+                ? 'bg-[#1B6E3B] text-white'
+                : step2Result
+                  ? 'bg-[#B42318] text-white'
+                  : scannedProduct
+                    ? 'bg-[#D9822B] text-white'
+                    : 'bg-[#DCE2D7] text-[#4B5B4E]'
+            }`}
+          >
+            2
+          </span>
+          <span className="text-xs sm:text-sm font-semibold leading-tight line-clamp-2">
+            {t.step2Label}
+          </span>
+        </div>
       </div>
 
       {reportBannerMsg && (
@@ -445,10 +511,10 @@ export function FarmerVerifyPage({
 
       {/* Step 1: Outer QR Scanner */}
       {!scannedProduct && !qrFailed && (
-        <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#1B6E3B] p-5 sm:p-7 space-y-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EFF2F6]">
-            <h2 className="font-display text-lg font-bold text-[#18202A]">{t.step1Label}</h2>
-            <span className="text-xs font-medium text-[#5A6577]">AES-256 Protected</span>
+        <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#1B6E3B] p-4 sm:p-7 space-y-4 sm:space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFF2F6]">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#18202A]">{t.step1Label}</h2>
+            <span className="text-[11px] sm:text-xs font-medium text-[#5A6577]">AES-256 Protected</span>
           </div>
 
           {verifyingQr ? (
@@ -504,23 +570,21 @@ export function FarmerVerifyPage({
         </section>
       )}
 
-      {/* Valid Outer QR Decoded -> Show Product Details & Step 2 Scratch Verification */}
+      {/* Valid Outer QR Decoded -> Show Preliminary Status, Step 2 Serial/Scratch Verification & Product Details */}
       {scannedProduct && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Product Metadata & Warnings */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Preliminary Status Banner */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#ECFDF3] border border-[#ABEFC6] flex items-start gap-3">
-              <ShieldCheck className="w-6 h-6 text-[#1B6E3B] shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="space-y-5">
+          {/* Preliminary Status & Critical Safety Warnings (Always at Top on Mobile & Desktop) */}
+          <div className="space-y-3">
+            <div className="p-3.5 sm:p-5 rounded-2xl bg-[#ECFDF3] border border-[#ABEFC6] flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-[#1B6E3B] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="text-xs font-bold text-[#15803D]">{t.preliminaryResult}</p>
-                <p className="text-sm sm:text-base font-semibold text-[#142319] mt-0.5">
+                <p className="text-xs sm:text-base font-semibold text-[#142319] mt-0.5 leading-relaxed">
                   {t.preliminaryValidMsg}
                 </p>
               </div>
             </div>
 
-            {/* Urgent Batch Recall Warning */}
             {scannedProduct.isRecalled && (
               <div
                 role="alert"
@@ -529,7 +593,7 @@ export function FarmerVerifyPage({
                 <AlertOctagon className="w-6 h-6 text-[#B42318] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-[#912018]">{t.batchRecalledTitle}</p>
-                  <p className="text-sm text-[#7A271A]">{t.batchRecalledMsg}</p>
+                  <p className="text-xs sm:text-sm text-[#7A271A]">{t.batchRecalledMsg}</p>
                   {scannedProduct.recallReason && (
                     <p className="text-xs font-semibold text-[#912018]">
                       Reason ({scannedProduct.recalledBy === 'government' ? 'Dept. of Agriculture' : 'Manufacturer'}):{' '}
@@ -540,7 +604,6 @@ export function FarmerVerifyPage({
               </div>
             )}
 
-            {/* Seller Blocked Warning */}
             {isSellerBlocked && (
               <div
                 role="alert"
@@ -549,7 +612,7 @@ export function FarmerVerifyPage({
                 <ShieldX className="w-6 h-6 text-[#B42318] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-[#912018]">{t.sellerBlockedTitle}</p>
-                  <p className="text-sm text-[#7A271A]">{t.sellerBlockedMsg}</p>
+                  <p className="text-xs sm:text-sm text-[#7A271A]">{t.sellerBlockedMsg}</p>
                   <button
                     type="button"
                     onClick={() => setReportModalOpen(true)}
@@ -562,7 +625,6 @@ export function FarmerVerifyPage({
               </div>
             )}
 
-            {/* Expired Warning */}
             {isExpired && (
               <div
                 role="alert"
@@ -571,14 +633,13 @@ export function FarmerVerifyPage({
                 <AlertTriangle className="w-6 h-6 text-[#B42318] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="text-sm font-bold text-[#912018]">{t.expiredWarningTitle}</p>
-                  <p className="text-sm text-[#7A271A]">
+                  <p className="text-xs sm:text-sm text-[#7A271A]">
                     {t.expiredWarningMsg} ({scannedProduct.expiryDate})
                   </p>
                 </div>
               </div>
             )}
 
-            {/* Soil / Season Suitability Advisory */}
             {isSoilSeasonMismatch && (
               <div className="p-4 sm:p-5 rounded-2xl bg-[#FEFCE8] border border-[#FDE68A] flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" aria-hidden="true" />
@@ -598,9 +659,13 @@ export function FarmerVerifyPage({
                 </div>
               </div>
             )}
+          </div>
 
-            {/* Product Details Card */}
-            <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#1B6E3B] p-5 sm:p-6 space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+            {/* Left on Desktop / Second on Mobile: Product Metadata & Diseases */}
+            <div className="order-2 lg:order-1 lg:col-span-7 space-y-4">
+              {/* Product Details Card */}
+              <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#1B6E3B] p-4 sm:p-6 space-y-4 sm:space-y-5">
               <div>
                 <p className="text-xs font-medium text-[#556658]">
                   {t.productTypes[scannedProduct.type]} · {scannedProduct.company}
@@ -613,7 +678,7 @@ export function FarmerVerifyPage({
               <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-[#EDF1EA] text-sm">
                 <div>
                   <dt className="text-xs text-[#556658]">{t.batchNumber}</dt>
-                  <dd className="font-mono font-semibold text-[#142319] mt-0.5 tabular-nums">
+                  <dd className="font-mono font-semibold text-[#142319] mt-0.5 tabular-nums break-words">
                     {scannedProduct.batchNumber}
                   </dd>
                 </div>
@@ -680,46 +745,64 @@ export function FarmerVerifyPage({
                 </div>
               )}
             </section>
-          </div>
+            </div>
 
-          {/* Right Column: Step 2 12-Character Scratch Code Verification */}
-          <div className="lg:col-span-5 space-y-4">
-            {!step2Result ? (
-              <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#D9822B] p-5 sm:p-6 space-y-5">
-                <div className="pb-3 border-b border-[#EFF2F6]">
-                  <p className="text-xs font-bold text-[#B45309]">{t.step2Label}</p>
-                  <h2 className="font-display text-xl font-bold text-[#18202A] mt-0.5">
-                    {t.scratchCardTitle}
-                  </h2>
-                  <p className="text-xs text-[#5A6577] mt-1 leading-relaxed">{t.scratchCardHint}</p>
-                </div>
+            {/* Right on Desktop / First on Mobile: Step 2 12-Character Scratch Code Verification */}
+            <div className="order-1 lg:order-2 lg:col-span-5 space-y-4">
+              {!step2Result ? (
+                <section className="bg-white rounded-xl border border-[#E3E7EE] border-t-[3px] border-t-[#D9822B] p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-xs">
+                  <div className="pb-3 border-b border-[#EFF2F6]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[#B45309]">{t.step2Label}</p>
+                      <span className="font-mono text-[11px] font-semibold text-[#5A6577] tabular-nums">
+                        {scannedProduct.batchNumber}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-lg sm:text-xl font-bold text-[#18202A] mt-0.5">
+                      {t.scratchCardTitle}
+                    </h2>
+                    <p className="text-xs text-[#5A6577] mt-1 leading-relaxed">{t.scratchCardHint}</p>
+                  </div>
 
-                <form onSubmit={(e) => void handleVerifyScratch(e)} className="space-y-3">
-                  <label
-                    htmlFor="scratch-code-input"
-                    className="block text-sm font-semibold text-[#142319]"
-                  >
-                    {t.enterScratchCodeLabel}
-                  </label>
-                  <input
-                    id="scratch-code-input"
-                    type="text"
-                    maxLength={16}
-                    value={scratchInput}
-                    onChange={(e) => setScratchInput(e.target.value.toUpperCase())}
-                    placeholder={t.enterScratchCodePlaceholder}
-                    className="w-full min-h-[52px] px-4 py-3 rounded-xl border border-[#CBD4C5] bg-white font-mono text-lg font-bold tracking-widest text-[#142319] placeholder:text-[#8E9B90] placeholder:font-normal placeholder:tracking-normal placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-[#1B6E3B]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={verifyingScratch || scratchInput.replace(/[^A-Z0-9]/gi, '').length < 6}
-                    className="w-full min-h-[52px] rounded-xl bg-[#1B6E3B] hover:bg-[#155930] disabled:opacity-40 text-white font-semibold text-base transition-colors inline-flex items-center justify-center gap-2"
-                  >
-                    {verifyingScratch && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                    <span>{verifyingScratch ? 'Verifying...' : t.verifyScratchBtn}</span>
-                  </button>
-                </form>
-              </section>
+                  <form onSubmit={(e) => void handleVerifyScratch(e)} className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="scratch-code-input"
+                        className="block text-xs sm:text-sm font-semibold text-[#142319]"
+                      >
+                        {t.enterScratchCodeLabel}
+                      </label>
+                      <span className="font-mono text-[11px] font-semibold text-[#5A6577] tabular-nums shrink-0">
+                        {cleanScratchCount}/12
+                      </span>
+                    </div>
+                    <input
+                      id="scratch-code-input"
+                      type="text"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      maxLength={16}
+                      value={scratchInput}
+                      onChange={(e) => setScratchInput(e.target.value.toUpperCase())}
+                      placeholder={t.enterScratchCodePlaceholder}
+                      className="w-full min-h-[50px] px-3 sm:px-4 py-2.5 rounded-xl border border-[#CBD4C5] bg-white font-mono text-base sm:text-lg font-bold tracking-[0.12em] sm:tracking-widest text-center text-[#142319] placeholder:text-[#8E9B90] placeholder:font-normal placeholder:tracking-normal placeholder:text-xs sm:placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-[#1B6E3B]"
+                    />
+                    {formattedScratchPreview && (
+                      <p className="text-center font-mono text-xs font-semibold text-[#4B5B4E] tabular-nums break-all">
+                        {formattedScratchPreview}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={verifyingScratch || cleanScratchCount < 6}
+                      className="w-full min-h-[50px] sm:min-h-[52px] rounded-xl bg-[#1B6E3B] hover:bg-[#155930] disabled:opacity-40 text-white font-semibold text-sm sm:text-base transition-colors inline-flex items-center justify-center gap-2"
+                    >
+                      {verifyingScratch && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                      <span>{verifyingScratch ? 'Verifying...' : t.verifyScratchBtn}</span>
+                    </button>
+                  </form>
+                </section>
             ) : step2Result.outcome === 'GENUINE' ? (
               <section
                 role="status"
@@ -827,6 +910,7 @@ export function FarmerVerifyPage({
               </section>
             )}
           </div>
+        </div>
         </div>
       )}
 

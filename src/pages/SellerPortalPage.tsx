@@ -765,7 +765,7 @@ export function SellerPortalPage({
           </section>
 
           {/* Printable Dual-QR & Scratch Slip Sheet */}
-          <section className="bg-white rounded-2xl border border-[#DCE2D7] p-5 sm:p-6 space-y-5">
+          <section className="bg-white rounded-2xl border border-[#DCE2D7] p-4 sm:p-6 space-y-5">
             <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EDF1EA]">
               <div>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[#142319]">
@@ -781,7 +781,7 @@ export function SellerPortalPage({
                   aria-label="Select product batch"
                   value={selectedProduct?.id || ''}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="min-h-[42px] px-3 rounded-xl border border-[#CBD4C5] bg-white text-xs sm:text-sm font-semibold text-[#142319] max-w-[240px]"
+                  className="w-full sm:w-auto min-h-[42px] px-3 rounded-xl border border-[#CBD4C5] bg-white text-xs sm:text-sm font-semibold text-[#142319] sm:max-w-[240px]"
                 >
                   {sellerProducts.length === 0 ? (
                     <option value="">No batches yet</option>
@@ -797,7 +797,7 @@ export function SellerPortalPage({
                 <button
                   type="button"
                   onClick={() => setRevealCodesInPreview((v) => !v)}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-xl border border-[#CBD4C5] bg-[#F8FAF7] hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#CBD4C5] bg-[#F8FAF7] hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
                 >
                   {revealCodesInPreview ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -812,7 +812,7 @@ export function SellerPortalPage({
                     type="button"
                     onClick={() => setSheetViewMode('cards')}
                     aria-label="Card sheet view"
-                    className={`min-h-[38px] px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors ${
+                    className={`min-h-[36px] px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors ${
                       sheetViewMode === 'cards' ? 'bg-white text-[#142319] shadow-xs' : 'text-[#4B5B4E]'
                     }`}
                   >
@@ -823,7 +823,7 @@ export function SellerPortalPage({
                     type="button"
                     onClick={() => setSheetViewMode('table')}
                     aria-label="Table view"
-                    className={`min-h-[38px] px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors ${
+                    className={`min-h-[36px] px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold transition-colors ${
                       sheetViewMode === 'table' ? 'bg-white text-[#142319] shadow-xs' : 'text-[#4B5B4E]'
                     }`}
                   >
@@ -838,7 +838,7 @@ export function SellerPortalPage({
                       key={st}
                       type="button"
                       onClick={() => setPacketStatusFilter(st)}
-                      className={`min-h-[38px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
                         packetStatusFilter === st
                           ? 'bg-white text-[#142319] shadow-xs'
                           : 'text-[#4B5B4E]'
@@ -857,7 +857,7 @@ export function SellerPortalPage({
                   <button
                     type="button"
                     onClick={handleDownloadQrPng}
-                    className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-xl border border-[#CBD4C5] bg-white hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#CBD4C5] bg-white hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
                   >
                     <QrCode className="w-4 h-4" aria-hidden="true" />
                     <span>QR PNG</span>
@@ -867,7 +867,7 @@ export function SellerPortalPage({
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-[#CBD4C5] bg-white hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl border border-[#CBD4C5] bg-white hover:bg-[#EEF2EB] text-xs font-semibold text-[#142319]"
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
                   <span>CSV</span>
@@ -876,7 +876,7 @@ export function SellerPortalPage({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#142319] hover:bg-[#23382A] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#142319] hover:bg-[#23382A] text-white text-xs font-semibold"
                 >
                   <Printer className="w-4 h-4" aria-hidden="true" />
                   <span>{t.printDownloadBtn}</span>
@@ -886,33 +886,53 @@ export function SellerPortalPage({
 
             {selectedProduct && selectedPackets.length > 0 ? (
               sheetViewMode === 'cards' ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
                   {selectedPackets.map((pkt) => (
                     <div
                       key={pkt.id}
-                      className="print-break-avoid rounded-xl border border-[#CBD4C5] p-4 bg-[#FAFBF9] flex items-center gap-4"
+                      className="print-break-avoid rounded-xl border border-[#CBD4C5] p-3.5 sm:p-4 bg-[#FAFBF9] flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4"
                     >
                       {/* Outer QR Image */}
-                      <div className="shrink-0 text-center space-y-1">
+                      <div className="shrink-0 flex sm:flex-col items-center gap-3 sm:gap-1 sm:text-center">
                         {qrDataUrl ? (
                           <img
                             src={qrDataUrl}
                             alt={`Outer QR for ${selectedProduct.name} packet ${pkt.serialNumber}`}
-                            className="w-24 h-24 rounded-lg border border-[#DCE2D7] bg-white p-1"
+                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg border border-[#DCE2D7] bg-white p-1 shrink-0"
                           />
                         ) : (
-                          <div className="w-24 h-24 rounded-lg border border-[#DCE2D7] bg-white flex items-center justify-center text-[10px] text-[#556658]">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg border border-[#DCE2D7] bg-white flex items-center justify-center text-[10px] text-[#556658] shrink-0">
                             QR
                           </div>
                         )}
-                        <p className="text-[10px] font-semibold text-[#556658]">
+                        <div className="sm:hidden min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#142319] truncate">
+                              {selectedProduct.name}
+                            </span>
+                            <span className="font-mono text-xs font-bold text-[#556658] tabular-nums shrink-0">
+                              #{String(pkt.serialNumber).padStart(2, '0')}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#556658] font-mono tabular-nums">
+                            {t.outerQrLabel} · Batch {pkt.batchNumber}
+                          </p>
+                          <p
+                            className={`text-[11px] font-bold ${
+                              pkt.status === 'used' ? 'text-[#B42318]' : 'text-[#15803D]'
+                            }`}
+                          >
+                            {pkt.status === 'used' ? t.statusUsed : t.statusUnused}
+                          </p>
+                        </div>
+                        <p className="hidden sm:block text-[10px] font-semibold text-[#556658]">
                           {t.outerQrLabel}
                         </p>
                       </div>
 
                       {/* Packet Info & Scratch Slip Graphic */}
                       <div className="flex-1 min-w-0 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="hidden sm:flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-[#142319] truncate">
                             {selectedProduct.name}
                           </span>
@@ -921,7 +941,7 @@ export function SellerPortalPage({
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-[#556658] font-mono tabular-nums">
+                        <p className="hidden sm:block text-[11px] text-[#556658] font-mono tabular-nums">
                           Batch: {pkt.batchNumber} ·{' '}
                           <span className={pkt.status === 'used' ? 'text-[#B42318]' : 'text-[#15803D]'}>
                             {pkt.status === 'used' ? t.statusUsed : t.statusUnused}
@@ -935,7 +955,7 @@ export function SellerPortalPage({
                             <span>12-CHAR</span>
                           </div>
                           <div
-                            className="relative px-3 py-2.5 text-center font-mono text-sm font-bold tracking-wider tabular-nums"
+                            className="relative px-2.5 py-2.5 text-center font-mono text-xs sm:text-sm font-bold tracking-wider tabular-nums break-all"
                             style={
                               revealCodesInPreview
                                 ? { backgroundColor: '#FFFFFF', color: '#142319' }
